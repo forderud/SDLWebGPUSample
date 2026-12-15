@@ -15,18 +15,8 @@ set MOUNT_SOURCE=-v %cd%:/project/source
 set MOUNT_BUILD=-v %cd%\build:/project/build
 
 set MOUNT_CA=-v "%cd%\certs:/tmp/extra-ca:ro"
-
-if "%BUILD_TYPE%"=="" (
-  :: Default build settings
-  set BUILD_TYPE=Release
-  :: Don't expose sources through webserver
-  set SERVE_SOURCE=
-) else (
-  :: Custom build settings (keep sources available for source maps)
-  set SERVE_SOURCE=%MOUNT_SOURCE%
-)
-
 set TRUST_CA=cp /tmp/extra-ca/*.crt /usr/local/share/ca-certificates; update-ca-certificates
+
 set CONFIGURE=emcmake cmake -DCMAKE_BUILD_TYPE=%BUILD_TYPE% /project/source
 set BUILD=cmake --build . --parallel
 
@@ -39,6 +29,6 @@ start http://localhost:8080/build/%BUILD_TYPE%/hello.html
 :: so that file paths match build-time paths.
 docker run --rm -p 8080:8080 ^
     -v %cd%\WebServer.py:/project/WebServer.py ^
-    %SERVE_SOURCE% %MOUNT_BUILD% ^
+    %MOUNT_SOURCE% %MOUNT_BUILD% ^
     -w /project %DOCKER_IMAGE% ^
     python3 WebServer.py 8080
