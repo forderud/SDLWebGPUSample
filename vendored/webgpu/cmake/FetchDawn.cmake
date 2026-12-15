@@ -1,19 +1,19 @@
-# This file is part of the "Learn WebGPU for C++" book.
-#   https://eliemichel.github.io/LearnWebGPU
-# 
+# Based on the "Learn WebGPU for C++" WebGPU-distribution project.
+#   https://github.com/eliemichel/WebGPU-distribution
+#
 # MIT License
-# Copyright (c) 2022-2024 Elie Michel and the wgpu-native authors
-# 
+# Copyright (c) 2022-2025 Elie Michel and the wgpu-native authors
+#
 # Permission is hereby granted, free of charge, to any person obtaining a copy
 # of this software and associated documentation files (the "Software"), to deal
 # in the Software without restriction, including without limitation the rights
 # to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
 # copies of the Software, and to permit persons to whom the Software is
 # furnished to do so, subject to the following conditions:
-# 
+#
 # The above copyright notice and this permission notice shall be included in all
 # copies or substantial portions of the Software.
-# 
+#
 # THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 # IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
 # FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
@@ -23,189 +23,119 @@
 # SOFTWARE.
 
 # Prevent multiple includes
-if (TARGET dawn_native)
+if (TARGET webgpu_dawn)
 	return()
 endif()
 
+# Dawn release tag. Must match the emdawnwebgpu package used by the Emscripten
+# port so that native and web builds share the same webgpu.h revision.
+file(STRINGS "${CMAKE_CURRENT_LIST_DIR}/../dawn-git-tag.txt" DAWN_GIT_TAG LIMIT_COUNT 1)
+string(STRIP "${DAWN_GIT_TAG}" DAWN_GIT_TAG)
+
+set(DAWN_SOURCE_MIRROR "https://github.com/google/dawn" CACHE STRING
+	"The repository where to find Dawn source code.")
+
 include(FetchContent)
+find_package(Python3 REQUIRED)
+find_package(Git REQUIRED)
+
+# A minimal choice of backends: one per platform.
+if (WIN32)
+	set(_dawn_d3d12 ON)
+	set(_dawn_vulkan OFF)
+	set(_dawn_metal OFF)
+elseif (APPLE)
+	set(_dawn_d3d12 OFF)
+	set(_dawn_vulkan OFF)
+	set(_dawn_metal ON)
+else()
+	set(_dawn_d3d12 OFF)
+	set(_dawn_vulkan ON)
+	set(_dawn_metal OFF)
+endif()
+option(DAWN_ENABLE_D3D12 "Enable compilation of the D3D12 backend" ${_dawn_d3d12})
+option(DAWN_ENABLE_VULKAN "Enable compilation of the Vulkan backend" ${_dawn_vulkan})
+option(DAWN_ENABLE_METAL "Enable compilation of the Metal backend" ${_dawn_metal})
+option(DAWN_ENABLE_D3D11 "Enable compilation of the D3D11 backend" OFF)
+option(DAWN_ENABLE_NULL "Enable compilation of the Null backend" OFF)
+option(DAWN_ENABLE_DESKTOP_GL "Enable compilation of the OpenGL backend" OFF)
+option(DAWN_ENABLE_OPENGLES "Enable compilation of the OpenGL ES backend" OFF)
+option(DAWN_ENABLE_SPIRV_VALIDATION "Enable validation of SPIR-V" OFF)
+option(DAWN_USE_GLFW "Enable compilation of the GLFW windowing utils" OFF)
+option(DAWN_USE_WINDOWS_UI "Enable support for Windows UI surface" OFF)
+option(DAWN_USE_BUILT_DXC "Enable building and using DXC by the D3D12 backend" OFF)
+# Load d3dcompiler_47.dll etc. from the system instead of copying them from the SDK.
+option(DAWN_FORCE_SYSTEM_COMPONENT_LOAD "Allow system component fallback" ON)
+
+# Disable everything that is not needed to produce the webgpu_dawn library.
+option(DAWN_BUILD_SAMPLES "Enables building Dawn's samples" OFF)
+option(DAWN_BUILD_TESTS "Enables building Dawn's tests" OFF)
+option(DAWN_BUILD_PROTOBUF "Build the protobuf dependencies" OFF)
+option(TINT_BUILD_IR_BINARY "Build IR binary format support" OFF)
+option(TINT_BUILD_CMD_TOOLS "Build the Tint command line tools" OFF)
+option(TINT_BUILD_TESTS "Build tests" OFF)
+option(TINT_BUILD_GLSL_VALIDATOR "Build the GLSL output validator" OFF)
+option(TINT_BUILD_SPV_READER "Build the SPIR-V input reader" OFF)
+
+# We fetch Dawn's third-party dependencies ourselves (see below) with a
+# trimmed-down list, instead of letting Dawn run its own script.
+set(DAWN_FETCH_DEPENDENCIES OFF CACHE BOOL "" FORCE)
 
 FetchContent_Declare(
 	dawn
-	#GIT_REPOSITORY https://dawn.googlesource.com/dawn
-	#GIT_TAG        chromium/6536
-	#GIT_SHALLOW ON
-
 	# Manual download mode, even shallower than GIT_SHALLOW ON
 	DOWNLOAD_COMMAND
-		cd ${FETCHCONTENT_BASE_DIR}/dawn-src &&
-		git init &&
-		git fetch --depth=1 https://dawn.googlesource.com/dawn chromium/6536 &&
-		git reset --hard FETCH_HEAD
-
-	PATCH_COMMAND
-		"${CMAKE_COMMAND}" -E copy
-		"${CMAKE_CURRENT_LIST_DIR}/../patch/tools/fetch_dawn_dependencies.py"
-		tools
+		"${CMAKE_COMMAND}" -E make_directory "${FETCHCONTENT_BASE_DIR}/dawn-src" &&
+		cd "${FETCHCONTENT_BASE_DIR}/dawn-src" &&
+		"${GIT_EXECUTABLE}" init -q &&
+		"${GIT_EXECUTABLE}" fetch --depth=1 "${DAWN_SOURCE_MIRROR}" "${DAWN_GIT_TAG}" &&
+		"${GIT_EXECUTABLE}" reset -q --hard FETCH_HEAD
 )
 
 FetchContent_GetProperties(dawn)
 if (NOT dawn_POPULATED)
 	FetchContent_Populate(dawn)
 
-	# This option replaces depot_tools
-	set(DAWN_FETCH_DEPENDENCIES ON)
-
-	# A more minimalistic choice of backand than Dawn's default
-	if (APPLE)
-		set(USE_VULKAN OFF)
-		set(USE_METAL ON)
-	else()
-		set(USE_VULKAN ON)
-		set(USE_METAL OFF)
+	# Only the third-party sources required for the backends enabled above.
+	set(_dawn_deps third_party/abseil-cpp third_party/jinja2 third_party/markupsafe)
+	if (DAWN_ENABLE_VULKAN)
+		list(APPEND _dawn_deps
+			third_party/spirv-headers/src
+			third_party/spirv-tools/src
+			third_party/vulkan-headers/src
+			third_party/vulkan-utility-libraries/src
+		)
 	endif()
-	set(DAWN_ENABLE_D3D11 OFF)
-	set(DAWN_ENABLE_D3D12 OFF)
-	set(DAWN_ENABLE_METAL ${USE_METAL})
-	set(DAWN_ENABLE_NULL OFF)
-	set(DAWN_ENABLE_DESKTOP_GL OFF)
-	set(DAWN_ENABLE_OPENGLES OFF)
-	set(DAWN_ENABLE_VULKAN ${USE_VULKAN})
-	set(TINT_BUILD_SPV_READER OFF)
-
-	# Disable unneeded parts
-	set(DAWN_BUILD_SAMPLES OFF)
-	set(TINT_BUILD_TINT OFF)
-	set(TINT_BUILD_SAMPLES OFF)
-	set(TINT_BUILD_DOCS OFF)
-	set(TINT_BUILD_TESTS OFF)
-	set(TINT_BUILD_FUZZERS OFF)
-	set(TINT_BUILD_SPIRV_TOOLS_FUZZER OFF)
-	set(TINT_BUILD_AST_FUZZER OFF)
-	set(TINT_BUILD_REGEX_FUZZER OFF)
-	set(TINT_BUILD_BENCHMARKS OFF)
-	set(TINT_BUILD_TESTS OFF)
-	set(TINT_BUILD_AS_OTHER_OS OFF)
-	set(TINT_BUILD_REMOTE_COMPILE OFF)
+	message(STATUS "Fetching Dawn dependencies:")
+	execute_process(
+		COMMAND "${Python3_EXECUTABLE}"
+			"${CMAKE_CURRENT_LIST_DIR}/fetch_dawn_dependencies.py"
+			--git "${GIT_EXECUTABLE}"
+			--directory "${dawn_SOURCE_DIR}"
+			--deps ${_dawn_deps}
+		RESULT_VARIABLE _dawn_deps_result
+	)
+	if (NOT _dawn_deps_result EQUAL 0)
+		message(FATAL_ERROR "Fetching Dawn dependencies failed (${_dawn_deps_result})")
+	endif()
 
 	add_subdirectory(${dawn_SOURCE_DIR} ${dawn_BINARY_DIR} EXCLUDE_FROM_ALL)
 endif()
 
-set(AllDawnTargets
-	core_tables
-	dawn_common
-	dawn_glfw
-	dawn_headers
-	dawn_native
-	dawn_platform
-	dawn_proc
-	dawn_utils
-	dawn_wire
-	dawncpp
-	dawncpp_headers
-	emscripten_bits_gen
-	enum_string_mapping
-	extinst_tables
-	webgpu_dawn
-	webgpu_headers_gen
-	
-	tint-format
-	tint-lint
-	tint_api
-	tint_api_common
-	tint_api_options
-	tint_cmd_common
-	tint_cmd_info_cmd
-	tint_cmd_loopy_cmd
-	tint_cmd_remote_compile_cmd
-	tint_cmd_tint_cmd
-	tint_lang_core
-	tint_lang_core_constant
-	tint_lang_core_intrinsic
-	tint_lang_core_ir
-	tint_lang_core_ir_transform
-	tint_lang_core_ir_transform_common
-	tint_lang_core_type
-	tint_lang_glsl_validate
-	tint_lang_glsl_writer_raise
-	tint_lang_hlsl_writer_common
-	tint_lang_hlsl_writer_helpers
-	tint_lang_msl
-	tint_lang_msl_intrinsic
-	tint_lang_msl_ir
-	tint_lang_msl_writer_raise
-	tint_lang_spirv
-	tint_lang_spirv_intrinsic
-	tint_lang_spirv_ir
-	tint_lang_spirv_reader_common
-	tint_lang_spirv_reader_lower
-	tint_lang_spirv_type
-	tint_lang_spirv_validate
-	tint_lang_spirv_writer
-	tint_lang_spirv_writer_ast_printer
-	tint_lang_spirv_writer_ast_raise
-	tint_lang_spirv_writer_common
-	tint_lang_spirv_writer_helpers
-	tint_lang_spirv_writer_printer
-	tint_lang_spirv_writer_raise
-	tint_lang_wgsl
-	tint_lang_wgsl_ast
-	tint_lang_wgsl_ast_transform
-	tint_lang_wgsl_common
-	tint_lang_wgsl_features
-	tint_lang_wgsl_helpers
-	tint_lang_wgsl_inspector
-	tint_lang_wgsl_intrinsic
-	tint_lang_wgsl_ir
-	tint_lang_wgsl_program
-	tint_lang_wgsl_reader
-	tint_lang_wgsl_reader_lower
-	tint_lang_wgsl_reader_parser
-	tint_lang_wgsl_reader_program_to_ir
-	tint_lang_wgsl_resolver
-	tint_lang_wgsl_sem
-	tint_lang_wgsl_writer
-	tint_lang_wgsl_writer_ast_printer
-	tint_lang_wgsl_writer_ir_to_program
-	tint_lang_wgsl_writer_raise
-	tint_lang_wgsl_writer_syntax_tree_printer
-    tint_lang_core_common
-    tint_lang_hlsl_writer_printer
-    tint_lang_hlsl_writer_raise
-	tint_utils_bytes
-	tint_utils_cli
-	tint_utils_command
-	tint_utils_containers
-	tint_utils_debug
-	tint_utils_diagnostic
-	tint_utils_file
-	tint_utils_generator
-	tint_utils_ice
-	tint_utils_id
-	tint_utils_macros
-	tint_utils_math
-	tint_utils_memory
-	tint_utils_reflection
-	tint_utils_result
-	tint_utils_rtti
-	tint_utils_socket
-	tint_utils_strconv
-	tint_utils_symbol
-	tint_utils_system
-	tint_utils_text
-	tint_utils_traits
-)
-
-foreach (Target ${AllDawnTargets})
-	if (TARGET ${Target})
-		# Is a target...
-		get_property(AliasedTarget TARGET "${Target}" PROPERTY ALIASED_TARGET)
-		if("${AliasedTarget}" STREQUAL "")
-			# ...and is not an alias -> move to the Dawn folder
-			set_property(TARGET ${Target} PROPERTY FOLDER "Dawn")
-		endif()
+# Group Dawn's many targets in IDEs
+set(_dawn_targets)
+get_property(_dawn_dirs DIRECTORY "${dawn_SOURCE_DIR}" PROPERTY SUBDIRECTORIES)
+list(APPEND _dawn_dirs "${dawn_SOURCE_DIR}")
+while (_dawn_dirs)
+	list(POP_FRONT _dawn_dirs _dir)
+	get_property(_subdirs DIRECTORY "${_dir}" PROPERTY SUBDIRECTORIES)
+	list(APPEND _dawn_dirs ${_subdirs})
+	get_property(_targets DIRECTORY "${_dir}" PROPERTY BUILDSYSTEM_TARGETS)
+	list(APPEND _dawn_targets ${_targets})
+endwhile()
+foreach (_target ${_dawn_targets})
+	get_property(_aliased TARGET "${_target}" PROPERTY ALIASED_TARGET)
+	if ("${_aliased}" STREQUAL "")
+		set_property(TARGET "${_target}" PROPERTY FOLDER "Dawn")
 	endif()
 endforeach()
-
-# This is likely needed for other targets as well
-# TODO: Notify this upstream (is this still needed?)
-target_include_directories(dawn_utils PUBLIC "${CMAKE_BINARY_DIR}/_deps/dawn-src/src")

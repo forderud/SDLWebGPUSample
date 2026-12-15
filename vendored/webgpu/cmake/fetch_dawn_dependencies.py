@@ -34,6 +34,10 @@ a single add_subdirectory call (or FetchContent) instead of more complex setups
 
 Note that this script executes blindly the content of DEPS file, run it only on
 a project that you trust not to contain malicious DEPS files.
+
+This is a copy of Dawn's tools/fetch_dawn_dependencies.py, extended with a
+`--deps` argument so that only the dependencies actually needed by the enabled
+backends are downloaded.
 """
 
 import os
@@ -88,22 +92,35 @@ parser.add_argument('-t',
                     action='store_true',
                     default=False,
                     help="""
-    Fetch dependencies needed for testing
+    Deprecated: Test dependencies are now always included.
+    """)
+
+parser.add_argument('--deps',
+                    nargs='*',
+                    default=None,
+                    help="""
+    Dependencies to fetch, as paths relative to the Dawn source directory
+    (e.g. third_party/abseil-cpp). Defaults to the full list that Dawn needs.
     """)
 
 
 def main(args):
     # The dependencies that we need to pull from the DEPS files.
     # Dependencies of dependencies are prefixed by their ancestors.
-    required_submodules = [
+    required_submodules = args.deps if args.deps is not None else [
         'third_party/abseil-cpp',
+        'third_party/dxc',
+        'third_party/dxheaders',
         'third_party/glfw',
         'third_party/jinja2',
         'third_party/khronos/EGL-Registry',
         'third_party/khronos/OpenGL-Registry',
         'third_party/libprotobuf-mutator/src',
+        'third_party/protobuf',
         'third_party/markupsafe',
         'third_party/glslang/src',
+        'third_party/google_benchmark/src',
+        'third_party/googletest',
         'third_party/spirv-headers/src',
         'third_party/spirv-tools/src',
         'third_party/vulkan-headers/src',
@@ -111,14 +128,18 @@ def main(args):
         'third_party/vulkan-utility-libraries/src',
     ]
 
-    if args.use_test_deps:
-        required_submodules += [
-            'third_party/googletest',
-        ]
-
     root_dir = Path(args.directory).resolve()
 
     process_dir(args, root_dir, required_submodules)
+
+    # The git calls above swallow their output, so verify the end result.
+    def is_populated(path):
+        return path.is_dir() and any(p.name != '.git' for p in path.iterdir())
+
+    missing = [m for m in required_submodules if not is_populated(root_dir / m)]
+    if missing:
+        log(f"ERROR: failed to fetch dependencies: {', '.join(missing)}")
+        sys.exit(1)
 
 
 def process_dir(args, dir_path, required_submodules):
@@ -141,9 +162,9 @@ def process_dir(args, dir_path, required_submodules):
     variables = ldict.get('vars', {})
 
     if deps is None:
-        log(f"ERROR: DEPS file '{deps_path}' does not define a 'deps' variable"
+        log(f"WARNING: DEPS file '{deps_path}' does not define a 'deps' variable"
             )
-        exit(1)
+        return
 
     for submodule in required_submodules:
         if submodule not in deps:
