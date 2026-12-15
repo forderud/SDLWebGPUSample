@@ -131,7 +131,7 @@ static void OnUncapturedError(WGPUDevice const *, WGPUErrorType type, WGPUString
 static void OnDeviceLost(WGPUDevice const *, WGPUDeviceLostReason reason, WGPUStringView message, void *userdata, void *)
 {
     AppState *app = (AppState *)userdata;
-    if (reason != WGPUDeviceLostReason_Destroyed) {
+    if (reason != WGPUDeviceLostReason_Destroyed && reason != WGPUDeviceLostReason_CallbackCancelled) {
         SDL_Log("WebGPU device lost (%d): %.*s", (int)reason, (int)message.length, message.data);
         app->failed = true;
     }
