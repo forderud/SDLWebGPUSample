@@ -5,13 +5,13 @@ rmdir build /s /q
 
 mkdir build
 
-:: Input sources must be found in "sample" subfolder
+:: Input sources must be found in "." subfolder
 :: Output binaries will be written to "build" subfolder
 
 :: Valid choices are "Debug", "RelWithDebInfo", "Release" (also default)
 set BUILD_TYPE=%1
 set DOCKER_IMAGE=forderud/qtwasm:latest
-set MOUNT_SOURCE=-v %cd%\sample:/project/source
+set MOUNT_SOURCE=-v %cd%:/project/source
 set MOUNT_BUILD=-v %cd%\build:/project/build
 
 if "%BUILD_TYPE%"=="" (
@@ -21,7 +21,7 @@ if "%BUILD_TYPE%"=="" (
   set MOUNT_SOURCE=
 ) else (
   :: Custom build settings
-  copy image\wasm.cmake sample
+  copy image\wasm.cmake .
   docker run --rm %MOUNT_SOURCE% %MOUNT_BUILD% %DOCKER_IMAGE% /bin/bash -c "/opt/Qt/bin/qt-cmake -DQT_CHAINLOAD_TOOLCHAIN_FILE=/project/source/wasm.cmake -DCMAKE_BUILD_TYPE=%BUILD_TYPE% -G Ninja /project/source && ninja" || exit /b 1
 )
 
