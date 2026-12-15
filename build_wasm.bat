@@ -17,7 +17,7 @@ set MOUNT_BUILD=-v %cd%\build:/project/build
 :: The emdawnwebgpu port is downloaded from GitHub during the build. Behind a
 :: TLS-inspecting proxy, set WASM_CA_BUNDLE to a PEM file with the proxy's CA
 :: certificate(s) so that downloads inside the container are trusted.
-set MOUNT_CA=-v "%cd%\certs:/tmp/extra-ca.pem:ro"
+set MOUNT_CA=-v "%cd%\certs:/tmp/extra-ca:ro"
 
 if "%BUILD_TYPE%"=="" (
   :: Default build settings
@@ -29,7 +29,7 @@ if "%BUILD_TYPE%"=="" (
   set SERVE_SOURCE=%MOUNT_SOURCE%
 )
 
-set TRUST_CA=if [ -f /tmp/extra-ca.pem ]; then cat /etc/ssl/certs/ca-certificates.crt /tmp/extra-ca.pem ^> /tmp/ca-bundle.pem; export SSL_CERT_FILE=/tmp/ca-bundle.pem; fi
+set TRUST_CA=cp /tmp/extra-ca/*.crt /usr/local/share/ca-certificates; update-ca-certificates
 set CONFIGURE=emcmake cmake -DCMAKE_BUILD_TYPE=%BUILD_TYPE% /project/source
 set BUILD=cmake --build . --parallel
 
