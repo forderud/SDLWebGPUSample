@@ -14,9 +14,10 @@ if (EMSCRIPTEN)
 	# This is used to advertise the flavor of WebGPU that this zip provides
 	target_compile_definitions(webgpu INTERFACE WEBGPU_BACKEND_EMSCRIPTEN)
 
-	target_link_options(webgpu INTERFACE
-		-sUSE_WEBGPU # Handle WebGPU symbols
-	)
+	# Dawn's Emscripten port provides the WebGPU headers and JS bindings.
+	# This replaces the deprecated -sUSE_WEBGPU and requires Emscripten >= 4.0.10.
+	target_compile_options(webgpu INTERFACE --use-port=emdawnwebgpu)
+	target_link_options(webgpu INTERFACE --use-port=emdawnwebgpu)
 
 else (EMSCRIPTEN)
 
