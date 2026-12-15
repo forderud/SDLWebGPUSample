@@ -14,9 +14,6 @@ set DOCKER_IMAGE=emscripten/emsdk:5.0.5
 set MOUNT_SOURCE=-v %cd%:/project/source
 set MOUNT_BUILD=-v %cd%\build:/project/build
 
-:: The emdawnwebgpu port is downloaded from GitHub during the build. Behind a
-:: TLS-inspecting proxy, set WASM_CA_BUNDLE to a PEM file with the proxy's CA
-:: certificate(s) so that downloads inside the container are trusted.
 set MOUNT_CA=-v "%cd%\certs:/tmp/extra-ca:ro"
 
 if "%BUILD_TYPE%"=="" (
