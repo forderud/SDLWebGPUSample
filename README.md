@@ -1,2 +1,1 @@
-# SDLWebGPUSample
-Cross-platform SDL sample with WebGPU graphics
+Cross-platform [SDL](https://github.com/libsdl-org/SDL) sample with [WebGPU](https://webgpu.org/) graphics
