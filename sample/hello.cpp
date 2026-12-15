@@ -292,7 +292,9 @@ SDL_AppResult SDL_AppIterate(void *appstate)
     wgpuTextureViewRelease(view);
     wgpuTextureRelease(surfaceTexture.texture);
 
-    wgpuSurfacePresent(app->surface);  /* no-op in the browser, which presents automatically. */
+#ifndef __EMSCRIPTEN__
+    wgpuSurfacePresent(app->surface);  /* the browser presents automatically */
+#endif
 
     return SDL_APP_CONTINUE;  /* carry on with the program! */
 }
