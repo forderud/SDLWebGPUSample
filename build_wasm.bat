@@ -17,8 +17,7 @@ set MOUNT_BUILD=-v %cd%\build:/project/build
 :: The emdawnwebgpu port is downloaded from GitHub during the build. Behind a
 :: TLS-inspecting proxy, set WASM_CA_BUNDLE to a PEM file with the proxy's CA
 :: certificate(s) so that downloads inside the container are trusted.
-set MOUNT_CA=
-if defined WASM_CA_BUNDLE set MOUNT_CA=-v "%WASM_CA_BUNDLE%:/tmp/extra-ca.pem:ro"
+set MOUNT_CA=-v "%cd%:/tmp/extra-ca.pem:ro"
 
 if "%BUILD_TYPE%"=="" (
   :: Default build settings
