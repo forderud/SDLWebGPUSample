@@ -10,9 +10,7 @@ mkdir build
 
 :: Valid choices are "Debug", "RelWithDebInfo", "Release" (also default)
 set BUILD_TYPE=%1
-:: Official Emscripten SDK image. SDL3 links WebGPU through the "emdawnwebgpu"
-:: port, which requires Emscripten 4.0.10 or newer.
-set DOCKER_IMAGE=emscripten/emsdk:4.0.16
+set DOCKER_IMAGE=emscripten/emsdk:5.0.5
 set MOUNT_SOURCE=-v %cd%:/project/source
 set MOUNT_BUILD=-v %cd%\build:/project/build
 
