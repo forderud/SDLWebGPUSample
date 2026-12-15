@@ -7,6 +7,8 @@ set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/$<CONFIGURATION>")
 
 # Lets SDL find the Dawn built by vendored/webgpu (see cmake/FindDawn.cmake)
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
+# SDL only enables WebGPU by default for Emscripten
+set(SDL_WEBGPU ON CACHE BOOL "Enable experimental WebGPU support")
 
 # Pull in WebGPU and SDL dependencies. WebGPU must come first so that SDL's
 # native WebGPU surface support can link against Dawn.
