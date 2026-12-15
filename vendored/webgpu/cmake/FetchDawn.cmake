@@ -81,46 +81,52 @@ option(TINT_BUILD_SPV_READER "Build the SPIR-V input reader" OFF)
 # trimmed-down list, instead of letting Dawn run its own script.
 set(DAWN_FETCH_DEPENDENCIES OFF CACHE BOOL "" FORCE)
 
-FetchContent_Declare(
-	dawn
-	# Manual download mode, even shallower than GIT_SHALLOW ON
+set(_dawn_base_dir "${FETCHCONTENT_BASE_DIR}")
+if (NOT _dawn_base_dir)
+	set(_dawn_base_dir "${CMAKE_BINARY_DIR}/_deps")
+endif()
+
+# Manual download mode, even shallower than GIT_SHALLOW ON
+FetchContent_Populate(dawn
+	SOURCE_DIR "${_dawn_base_dir}/dawn-src"
+	BINARY_DIR "${_dawn_base_dir}/dawn-build"
+	SUBBUILD_DIR "${_dawn_base_dir}/dawn-subbuild"
 	DOWNLOAD_COMMAND
-		"${CMAKE_COMMAND}" -E make_directory "${FETCHCONTENT_BASE_DIR}/dawn-src" &&
-		cd "${FETCHCONTENT_BASE_DIR}/dawn-src" &&
+		"${CMAKE_COMMAND}" -E make_directory "${_dawn_base_dir}/dawn-src" &&
+		cd "${_dawn_base_dir}/dawn-src" &&
 		"${GIT_EXECUTABLE}" init -q &&
 		"${GIT_EXECUTABLE}" fetch --depth=1 "${DAWN_SOURCE_MIRROR}" "${DAWN_GIT_TAG}" &&
 		"${GIT_EXECUTABLE}" reset -q --hard FETCH_HEAD
 )
 
-FetchContent_GetProperties(dawn)
-if (NOT dawn_POPULATED)
-	FetchContent_Populate(dawn)
-
-	# Only the third-party sources required for the backends enabled above.
-	set(_dawn_deps third_party/abseil-cpp third_party/jinja2 third_party/markupsafe)
-	if (DAWN_ENABLE_VULKAN)
-		list(APPEND _dawn_deps
-			third_party/spirv-headers/src
-			third_party/spirv-tools/src
-			third_party/vulkan-headers/src
-			third_party/vulkan-utility-libraries/src
-		)
-	endif()
-	message(STATUS "Fetching Dawn dependencies:")
-	execute_process(
-		COMMAND "${Python3_EXECUTABLE}"
-			"${CMAKE_CURRENT_LIST_DIR}/fetch_dawn_dependencies.py"
-			--git "${GIT_EXECUTABLE}"
-			--directory "${dawn_SOURCE_DIR}"
-			--deps ${_dawn_deps}
-		RESULT_VARIABLE _dawn_deps_result
+# Only the third-party sources required for the backends enabled above.
+set(_dawn_deps
+	third_party/abseil-cpp
+	third_party/jinja2
+	third_party/markupsafe
+	third_party/spirv-headers/src
+)
+if (DAWN_ENABLE_VULKAN)
+	list(APPEND _dawn_deps
+		third_party/spirv-tools/src
+		third_party/vulkan-headers/src
+		third_party/vulkan-utility-libraries/src
 	)
-	if (NOT _dawn_deps_result EQUAL 0)
-		message(FATAL_ERROR "Fetching Dawn dependencies failed (${_dawn_deps_result})")
-	endif()
-
-	add_subdirectory(${dawn_SOURCE_DIR} ${dawn_BINARY_DIR} EXCLUDE_FROM_ALL)
 endif()
+message(STATUS "Fetching Dawn dependencies:")
+execute_process(
+	COMMAND "${Python3_EXECUTABLE}"
+		"${CMAKE_CURRENT_LIST_DIR}/fetch_dawn_dependencies.py"
+		--git "${GIT_EXECUTABLE}"
+		--directory "${dawn_SOURCE_DIR}"
+		--deps ${_dawn_deps}
+	RESULT_VARIABLE _dawn_deps_result
+)
+if (NOT _dawn_deps_result EQUAL 0)
+	message(FATAL_ERROR "Fetching Dawn dependencies failed (${_dawn_deps_result})")
+endif()
+
+add_subdirectory(${dawn_SOURCE_DIR} ${dawn_BINARY_DIR} EXCLUDE_FROM_ALL)
 
 # Group Dawn's many targets in IDEs
 set(_dawn_targets)
