@@ -15,3 +15,4 @@ This means SDL > 3.4.22.
 
 ## Open questions
 * Possible to compile shaders into `.cso` when running locally on Windows?
+* Possible to compile shaders for web deployment?
