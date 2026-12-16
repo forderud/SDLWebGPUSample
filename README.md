@@ -7,5 +7,5 @@ The preoject require a recent version of SDL with https://github.com/libsdl-org/
 
 ## Building
 
-* **Desktop**: `build_desktop.bat`. Requires CMake, a C++ compiler, Git and Python 3. [Dawn](https://dawn.googlesource.com/dawn) is downloaded and compiled from source on first configure (slow). The Dawn revision is pinned in `vendored/webgpu/dawn-git-tag.txt`.
+* **Desktop**: `build_desktop.bat`. Requires CMake, a C++ compiler, Git and Python 3. [Dawn](https://dawn.googlesource.com/dawn) is downloaded and compiled from source on first configure (slow). The Dawn revision is pinned in `vendor/webgpu/dawn-git-tag.txt`.
 * **WebAssembly**: `build_wasm.bat`. Builds in an `emscripten/emsdk` Docker container using Emscripten's `emdawnwebgpu` port, which is the same Dawn revision as the desktop build.
