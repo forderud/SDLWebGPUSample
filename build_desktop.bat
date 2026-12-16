@@ -3,3 +3,4 @@ cmake -S . -B build
 
 echo Building projects...
 cmake --build build --config Debug --parallel
+::cmake --build build --config Release --parallel
