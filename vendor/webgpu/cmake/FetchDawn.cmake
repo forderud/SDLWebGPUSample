@@ -128,6 +128,13 @@ endif()
 
 add_subdirectory(${dawn_SOURCE_DIR} ${dawn_BINARY_DIR} EXCLUDE_FROM_ALL)
 
+# Dawn uses CMAKE_BUILD_TYPE to enable assertions, but multi-config generators
+# select Debug at build time instead. Keep its Debug configuration consistent.
+get_property(_dawn_multi_config GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
+if (_dawn_multi_config)
+	target_compile_definitions(dawn_utils_config INTERFACE "$<$<CONFIG:Debug>:DAWN_ENABLE_ASSERTS>")
+endif()
+
 # Group Dawn's many targets in IDEs
 set(_dawn_targets)
 get_property(_dawn_dirs DIRECTORY "${dawn_SOURCE_DIR}" PROPERTY SUBDIRECTORIES)
