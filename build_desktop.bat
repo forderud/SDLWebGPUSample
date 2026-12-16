@@ -1,3 +1,3 @@
 cmake -S . -B build
 
-cmake --build build --config Release --parallel
+cmake --build build --config Debug --parallel
