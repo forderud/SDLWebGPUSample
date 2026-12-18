@@ -14,5 +14,5 @@ This means SDL > 3.4.22.
 
 ## Links
 * [`webgpu.h`](https://github.com/webgpu-native/webgpu-headers/blob/main/webgpu.h), [`webgpu.hpp`](https://github.com/eliemichel/WebGPU-Cpp/blob/main/dawn/webgpu.hpp)
-* Goodle Dawn [Tint Architecture](https://github.com/google/dawn/blob/main/docs/tint/arch.md) - coverts usage of `SPIR-V` as input instead of `WGSL` (if `TINT_BUILD_SPV_READER` is defined)
+* Goodle Dawn [Tint Architecture](https://github.com/google/dawn/blob/main/docs/tint/arch.md) - enable usage of `SPIR-V` shader input instead of `WGSL` (if `TINT_BUILD_SPV_READER` is defined)
 * W3C [WebGPU](https://www.w3.org/TR/webgpu/) specification draft (mentions `GPUCompilationInfo`)
