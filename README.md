@@ -18,7 +18,7 @@ This means SDL > 3.4.22.
 * Possible to compile shaders for web deployment?
 
 To investigate:
-* `TINT_BUILD_SPV_READER`
+* `TINT_BUILD_SPV_READER`, `DawnShaderSourceSPIRV`
 
 
 ## Links
