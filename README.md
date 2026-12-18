@@ -17,6 +17,9 @@ This means SDL > 3.4.22.
 * Possible to compile shaders into `.cso` when running locally on Windows?
 * Possible to compile shaders for web deployment?
 
+To investigate:
+* `TINT_BUILD_SPV_READER`
+
 
 ## Links
 * [`webgpu.h`](https://github.com/webgpu-native/webgpu-headers/blob/main/webgpu.h), [`webgpu.hpp`](https://github.com/eliemichel/WebGPU-Cpp/blob/main/dawn/webgpu.hpp)
