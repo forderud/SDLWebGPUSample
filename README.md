@@ -23,4 +23,5 @@ To investigate:
 
 ## Links
 * [`webgpu.h`](https://github.com/webgpu-native/webgpu-headers/blob/main/webgpu.h), [`webgpu.hpp`](https://github.com/eliemichel/WebGPU-Cpp/blob/main/dawn/webgpu.hpp)
+* Goodle Dawn [Tint Architecture](https://github.com/google/dawn/blob/main/docs/tint/arch.md) - coverts usage of `SPIR-V` as input instead of `WGSL`
 * W3C [WebGPU](https://www.w3.org/TR/webgpu/) specification draft (mentions `GPUCompilationInfo`)
