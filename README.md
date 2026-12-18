@@ -19,4 +19,5 @@ This means SDL > 3.4.22.
 
 
 ## Links
+* [`webgpu.h`](https://github.com/webgpu-native/webgpu-headers/blob/main/webgpu.h)
 * W3C [WebGPU](https://www.w3.org/TR/webgpu/) specification draft (mentions `GPUCompilationInfo`)
