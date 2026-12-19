@@ -1,6 +1,12 @@
 cmake_minimum_required(VERSION 3.22)
 project(hello)
 
+# Single-config generators such as Emscripten require an explicit build type
+# so WebGPU/Dawn dependencies do not build with neither NDEBUG nor assertions.
+if(EMSCRIPTEN AND NOT CMAKE_BUILD_TYPE)
+	set(CMAKE_BUILD_TYPE "Release" CACHE STRING "Build type" FORCE)
+endif()
+
 # Set the output directory to ensure that dynamic libs. end up with executables
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/$<CONFIGURATION>")
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/$<CONFIGURATION>")

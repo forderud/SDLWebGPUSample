@@ -9,7 +9,8 @@ mkdir build
 :: Output binaries will be written to "build" subfolder
 
 :: Valid choices are "Debug", "RelWithDebInfo", "Release" (also default)
-set BUILD_TYPE=%1
+set "BUILD_TYPE=%~1"
+if not defined BUILD_TYPE set "BUILD_TYPE=Release"
 set DOCKER_IMAGE=emscripten/emsdk:5.0.5
 set MOUNT_SOURCE=-v %cd%:/project/source
 set MOUNT_BUILD=-v %cd%\build:/project/build
