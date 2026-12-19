@@ -11,6 +11,10 @@ This means SDL > 3.4.22.
 * `build_desktop.bat`. Requires CMake, a C++ compiler, Git and Python 3. [Dawn](https://github.com/google/dawn) is downloaded and compiled from source on first configure (slow). The Dawn revision is pinned in `vendor/webgpu/dawn-git-tag.txt`.
 * `build_wasm.bat`. Builds in an `emscripten/emsdk` Docker container using Emscripten's `emdawnwebgpu` port.
 
+The build compiles `sample/shader.wgsl` to embedded SPIR-V using Tint. Browser
+WebGPU only accepts WGSL, so the Emscripten build includes Tint to translate the
+embedded SPIR-V back to WGSL at startup. This increases build time and download
+size compared with embedding WGSL directly.
 
 ## Links
 * [`webgpu.h`](https://github.com/webgpu-native/webgpu-headers/blob/main/webgpu.h), [`webgpu.hpp`](https://github.com/eliemichel/WebGPU-Cpp/blob/main/dawn/webgpu.hpp)

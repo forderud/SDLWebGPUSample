@@ -40,7 +40,11 @@ find_package(Python3 REQUIRED)
 find_package(Git REQUIRED)
 
 # A minimal choice of backends: one per platform.
-if (WIN32)
+if (EMSCRIPTEN)
+	set(_dawn_d3d12 OFF)
+	set(_dawn_vulkan OFF)
+	set(_dawn_metal OFF)
+elseif (WIN32)
 	set(_dawn_d3d12 OFF)
 	set(_dawn_vulkan ON)
 	set(_dawn_metal OFF)
@@ -84,6 +88,14 @@ set(TINT_BUILD_SPV_WRITER ON CACHE BOOL "Build the SPIR-V output writer" FORCE)
 set(TINT_BUILD_HLSL_WRITER OFF CACHE BOOL "Build the HLSL output writer" FORCE)
 set(TINT_BUILD_MSL_WRITER OFF CACHE BOOL "Build the MSL output writer" FORCE)
 
+if (EMSCRIPTEN)
+	set(DAWN_BUILD_MONOLITHIC_LIBRARY OFF CACHE STRING "Build monolithic Dawn library" FORCE)
+	set(TINT_BUILD_CMD_TOOLS OFF CACHE BOOL "Build the Tint command line tools" FORCE)
+	set(TINT_BUILD_SPV_WRITER OFF CACHE BOOL "Build the SPIR-V output writer" FORCE)
+	set(TINT_BUILD_WGSL_READER OFF CACHE BOOL "Build the WGSL input reader" FORCE)
+	set(TINT_BUILD_WGSL_WRITER ON CACHE BOOL "Build the WGSL output writer" FORCE)
+endif()
+
 # We fetch Dawn's third-party dependencies ourselves (see below) with a
 # trimmed-down list, instead of letting Dawn run its own script.
 set(DAWN_FETCH_DEPENDENCIES OFF CACHE BOOL "" FORCE)
@@ -113,14 +125,13 @@ set(_dawn_deps
 	third_party/markupsafe
 	third_party/spirv-headers/src
 )
-if (TINT_BUILD_SPV_WRITER)
+if (TINT_BUILD_SPV_READER OR TINT_BUILD_SPV_WRITER)
 	list(APPEND _dawn_deps
 		third_party/spirv-tools/src
 	)
 endif()
 if (DAWN_ENABLE_VULKAN)
 	list(APPEND _dawn_deps
-		third_party/spirv-tools/src
 		third_party/vulkan-headers/src
 		third_party/vulkan-utility-libraries/src
 	)
@@ -136,6 +147,18 @@ execute_process(
 )
 if (NOT _dawn_deps_result EQUAL 0)
 	message(FATAL_ERROR "Fetching Dawn dependencies failed (${_dawn_deps_result})")
+endif()
+
+if (EMSCRIPTEN)
+	# Dawn skips these dependencies for Emscripten, but Tint's SPIR-V reader needs them.
+	set(SPIRV_HEADERS_SKIP_EXAMPLES ON CACHE BOOL "" FORCE)
+	set(SPIRV_HEADERS_SKIP_INSTALL ON CACHE BOOL "" FORCE)
+	set(SPIRV_SKIP_TESTS ON CACHE BOOL "" FORCE)
+	set(SPIRV_SKIP_EXECUTABLES ON CACHE BOOL "" FORCE)
+	set(SKIP_SPIRV_TOOLS_INSTALL ON CACHE BOOL "" FORCE)
+	set(SPIRV_WERROR OFF CACHE BOOL "" FORCE)
+	add_subdirectory("${dawn_SOURCE_DIR}/third_party/spirv-headers/src" "${dawn_BINARY_DIR}/spirv-headers" EXCLUDE_FROM_ALL)
+	add_subdirectory("${dawn_SOURCE_DIR}/third_party/spirv-tools/src" "${dawn_BINARY_DIR}/spirv-tools" EXCLUDE_FROM_ALL)
 endif()
 
 add_subdirectory(${dawn_SOURCE_DIR} ${dawn_BINARY_DIR} EXCLUDE_FROM_ALL)

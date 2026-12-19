@@ -4,10 +4,10 @@
 #include <SDL3/SDL_wgpu.h>
 #include <webgpu/webgpu.h>
 
-#ifndef __EMSCRIPTEN__
 #include "shader_spirv.h"
-#else
-#include "shader.h"
+#ifdef __EMSCRIPTEN__
+#include <tint/tint.h>
+#include <vector>
 #endif
 
 /* Minimal rotating triangle drawn with the WebGPU C API.
@@ -59,58 +59,60 @@ static void ConfigureSurface(AppState *app)
     wgpuSurfaceConfigure(app->surface, &config);
 }
 
-static void CreatePipeline(AppState *app)
+static WGPUShaderModule CreateShaderModule(WGPUDevice device, const uint32_t *code, size_t wordCount)
 {
 #ifndef __EMSCRIPTEN__
-    WGPUShaderSourceSPIRV vertexSpirv = WGPU_SHADER_SOURCE_SPIRV_INIT;
-    vertexSpirv.codeSize = sizeof(kVertexSpirv) / sizeof(kVertexSpirv[0]);
-    vertexSpirv.code = kVertexSpirv;
-    WGPUShaderModuleDescriptor vertexDesc = WGPU_SHADER_MODULE_DESCRIPTOR_INIT;
-    vertexDesc.nextInChain = &vertexSpirv.chain;
-    WGPUShaderModule vertexShader = wgpuDeviceCreateShaderModule(app->device, &vertexDesc);
-
-    WGPUShaderSourceSPIRV fragmentSpirv = WGPU_SHADER_SOURCE_SPIRV_INIT;
-    fragmentSpirv.codeSize = sizeof(kFragmentSpirv) / sizeof(kFragmentSpirv[0]);
-    fragmentSpirv.code = kFragmentSpirv;
-    WGPUShaderModuleDescriptor fragmentDesc = WGPU_SHADER_MODULE_DESCRIPTOR_INIT;
-    fragmentDesc.nextInChain = &fragmentSpirv.chain;
-    WGPUShaderModule fragmentShader = wgpuDeviceCreateShaderModule(app->device, &fragmentDesc);
+    WGPUShaderSourceSPIRV spirv = WGPU_SHADER_SOURCE_SPIRV_INIT;
+    spirv.codeSize = (uint32_t)wordCount;
+    spirv.code = code;
+    WGPUShaderModuleDescriptor desc = WGPU_SHADER_MODULE_DESCRIPTOR_INIT;
+    desc.nextInChain = &spirv.chain;
 #else
+    auto result = tint::SpirvToWgsl(std::vector<uint32_t>(code, code + wordCount));
+    if (result != tint::Success) {
+        SDL_Log("Couldn't translate SPIR-V to WGSL: %s", result.Failure().reason.c_str());
+        return nullptr;
+    }
     WGPUShaderSourceWGSL wgsl = WGPU_SHADER_SOURCE_WGSL_INIT;
-    wgsl.code = StringView(kShaderSource);
-    WGPUShaderModuleDescriptor shaderDesc = WGPU_SHADER_MODULE_DESCRIPTOR_INIT;
-    shaderDesc.nextInChain = &wgsl.chain;
-    WGPUShaderModule shader = wgpuDeviceCreateShaderModule(app->device, &shaderDesc);
+    wgsl.code = StringView(result->c_str());
+    WGPUShaderModuleDescriptor desc = WGPU_SHADER_MODULE_DESCRIPTOR_INIT;
+    desc.nextInChain = &wgsl.chain;
 #endif
+    return wgpuDeviceCreateShaderModule(device, &desc);
+}
+
+static bool CreatePipeline(AppState *app)
+{
+#ifdef __EMSCRIPTEN__
+    tint::Initialize();
+#endif
+    WGPUShaderModule vertexShader = CreateShaderModule(app->device, kVertexSpirv, sizeof(kVertexSpirv) / sizeof(kVertexSpirv[0]));
+    WGPUShaderModule fragmentShader = CreateShaderModule(app->device, kFragmentSpirv, sizeof(kFragmentSpirv) / sizeof(kFragmentSpirv[0]));
+#ifdef __EMSCRIPTEN__
+    tint::Shutdown();
+#endif
+    if (!vertexShader || !fragmentShader) {
+        if (vertexShader) wgpuShaderModuleRelease(vertexShader);
+        if (fragmentShader) wgpuShaderModuleRelease(fragmentShader);
+        return false;
+    }
 
     WGPUColorTargetState colorTarget = WGPU_COLOR_TARGET_STATE_INIT;
     colorTarget.format = app->format;
 
     WGPUFragmentState fragment = WGPU_FRAGMENT_STATE_INIT;
-#ifndef __EMSCRIPTEN__
     fragment.module = fragmentShader;
-#else
-    fragment.module = shader;
-#endif
     fragment.entryPoint = StringView("fs_main");
     fragment.targetCount = 1;
     fragment.targets = &colorTarget;
 
     WGPURenderPipelineDescriptor pipelineDesc = WGPU_RENDER_PIPELINE_DESCRIPTOR_INIT;
-#ifndef __EMSCRIPTEN__
     pipelineDesc.vertex.module = vertexShader;
-#else
-    pipelineDesc.vertex.module = shader;
-#endif
     pipelineDesc.vertex.entryPoint = StringView("vs_main");
     pipelineDesc.fragment = &fragment;
     app->pipeline = wgpuDeviceCreateRenderPipeline(app->device, &pipelineDesc);
-#ifndef __EMSCRIPTEN__
     wgpuShaderModuleRelease(vertexShader);
     wgpuShaderModuleRelease(fragmentShader);
-#else
-    wgpuShaderModuleRelease(shader);
-#endif
 
     WGPUBufferDescriptor bufferDesc = WGPU_BUFFER_DESCRIPTOR_INIT;
     bufferDesc.usage = WGPUBufferUsage_Uniform | WGPUBufferUsage_CopyDst;
@@ -127,6 +129,7 @@ static void CreatePipeline(AppState *app)
     bindGroupDesc.entries = &entry;
     app->bindGroup = wgpuDeviceCreateBindGroup(app->device, &bindGroupDesc);
     wgpuBindGroupLayoutRelease(bindGroupDesc.layout);
+    return true;
 }
 
 static void OnUncapturedError(WGPUDevice const *, WGPUErrorType type, WGPUStringView message, void *, void *)
@@ -160,7 +163,10 @@ static void OnDeviceReady(WGPURequestDeviceStatus status, WGPUDevice device, WGP
     wgpuSurfaceCapabilitiesFreeMembers(caps);
 
     ConfigureSurface(app);
-    CreatePipeline(app);
+    if (!CreatePipeline(app)) {
+        app->failed = true;
+        return;
+    }
     app->ready = true;
 }
 

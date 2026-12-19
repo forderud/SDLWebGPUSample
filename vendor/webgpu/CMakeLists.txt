@@ -7,8 +7,7 @@ project(webgpu-backend-dawn VERSION 1.1.0)
 # * Emscripten builds use the "emdawnwebgpu" port, which is Dawn's own
 #   implementation of webgpu.h on top of the browser's WebGPU JS API.
 #
-# Both paths use the exact same Dawn revision (see dawn-git-tag.txt), so the
-# header is identical and application code needs no platform-specific branches.
+# Native builds and the Tint translator use the pinned Dawn revision.
 
 add_library(webgpu INTERFACE)
 
@@ -22,6 +21,10 @@ if (EMSCRIPTEN)
 	# The port replaces the deprecated -sUSE_WEBGPU and requires Emscripten >= 4.0.10.
 	target_compile_options(webgpu INTERFACE --use-port=emdawnwebgpu)
 	target_link_options(webgpu INTERFACE --use-port=emdawnwebgpu)
+
+	# Tint translates embedded SPIR-V to WGSL for the browser at runtime.
+	include(cmake/FetchDawn.cmake)
+	set(HELLO_DAWN_SOURCE_DIR "${dawn_SOURCE_DIR}" PARENT_SCOPE)
 
 else (EMSCRIPTEN)
 
