@@ -41,8 +41,8 @@ find_package(Git REQUIRED)
 
 # A minimal choice of backends: one per platform.
 if (WIN32)
-	set(_dawn_d3d12 ON)
-	set(_dawn_vulkan OFF)
+	set(_dawn_d3d12 OFF)
+	set(_dawn_vulkan ON)
 	set(_dawn_metal OFF)
 elseif (APPLE)
 	set(_dawn_d3d12 OFF)
@@ -60,6 +60,10 @@ option(DAWN_ENABLE_D3D11 "Enable compilation of the D3D11 backend" OFF)
 option(DAWN_ENABLE_NULL "Enable compilation of the Null backend" OFF)
 option(DAWN_ENABLE_DESKTOP_GL "Enable compilation of the OpenGL backend" OFF)
 option(DAWN_ENABLE_OPENGLES "Enable compilation of the OpenGL ES backend" OFF)
+if (WIN32)
+	set(DAWN_ENABLE_D3D12 OFF CACHE BOOL "Enable compilation of the D3D12 backend" FORCE)
+	set(DAWN_ENABLE_VULKAN ON CACHE BOOL "Enable compilation of the Vulkan backend" FORCE)
+endif()
 option(DAWN_ENABLE_SPIRV_VALIDATION "Enable validation of SPIR-V" OFF)
 option(DAWN_USE_GLFW "Enable compilation of the GLFW windowing utils" OFF)
 option(DAWN_USE_WINDOWS_UI "Enable support for Windows UI surface" OFF)
@@ -72,10 +76,13 @@ option(DAWN_BUILD_SAMPLES "Enables building Dawn's samples" OFF)
 option(DAWN_BUILD_TESTS "Enables building Dawn's tests" OFF)
 option(DAWN_BUILD_PROTOBUF "Build the protobuf dependencies" OFF)
 option(TINT_BUILD_IR_BINARY "Build IR binary format support" OFF)
-option(TINT_BUILD_CMD_TOOLS "Build the Tint command line tools" OFF)
+set(TINT_BUILD_CMD_TOOLS ON CACHE BOOL "Build the Tint command line tools" FORCE)
 option(TINT_BUILD_TESTS "Build tests" OFF)
 option(TINT_BUILD_GLSL_VALIDATOR "Build the GLSL output validator" OFF)
-option(TINT_BUILD_SPV_READER "Build the SPIR-V input reader" OFF)
+set(TINT_BUILD_SPV_READER ON CACHE BOOL "Build the SPIR-V input reader" FORCE)
+set(TINT_BUILD_SPV_WRITER ON CACHE BOOL "Build the SPIR-V output writer" FORCE)
+set(TINT_BUILD_HLSL_WRITER OFF CACHE BOOL "Build the HLSL output writer" FORCE)
+set(TINT_BUILD_MSL_WRITER OFF CACHE BOOL "Build the MSL output writer" FORCE)
 
 # We fetch Dawn's third-party dependencies ourselves (see below) with a
 # trimmed-down list, instead of letting Dawn run its own script.
@@ -106,6 +113,11 @@ set(_dawn_deps
 	third_party/markupsafe
 	third_party/spirv-headers/src
 )
+if (TINT_BUILD_SPV_WRITER)
+	list(APPEND _dawn_deps
+		third_party/spirv-tools/src
+	)
+endif()
 if (DAWN_ENABLE_VULKAN)
 	list(APPEND _dawn_deps
 		third_party/spirv-tools/src

@@ -3,7 +3,12 @@
 #include <SDL3/SDL_main.h>
 #include <SDL3/SDL_wgpu.h>
 #include <webgpu/webgpu.h>
+
+#ifndef __EMSCRIPTEN__
+#include "shader_spirv.h"
+#else
 #include "shader.h"
+#endif
 
 /* Minimal rotating triangle drawn with the WebGPU C API.
  * SDL provides the window, the event loop and the WGPUSurface; everything else
@@ -56,27 +61,56 @@ static void ConfigureSurface(AppState *app)
 
 static void CreatePipeline(AppState *app)
 {
+#ifndef __EMSCRIPTEN__
+    WGPUShaderSourceSPIRV vertexSpirv = WGPU_SHADER_SOURCE_SPIRV_INIT;
+    vertexSpirv.codeSize = sizeof(kVertexSpirv) / sizeof(kVertexSpirv[0]);
+    vertexSpirv.code = kVertexSpirv;
+    WGPUShaderModuleDescriptor vertexDesc = WGPU_SHADER_MODULE_DESCRIPTOR_INIT;
+    vertexDesc.nextInChain = &vertexSpirv.chain;
+    WGPUShaderModule vertexShader = wgpuDeviceCreateShaderModule(app->device, &vertexDesc);
+
+    WGPUShaderSourceSPIRV fragmentSpirv = WGPU_SHADER_SOURCE_SPIRV_INIT;
+    fragmentSpirv.codeSize = sizeof(kFragmentSpirv) / sizeof(kFragmentSpirv[0]);
+    fragmentSpirv.code = kFragmentSpirv;
+    WGPUShaderModuleDescriptor fragmentDesc = WGPU_SHADER_MODULE_DESCRIPTOR_INIT;
+    fragmentDesc.nextInChain = &fragmentSpirv.chain;
+    WGPUShaderModule fragmentShader = wgpuDeviceCreateShaderModule(app->device, &fragmentDesc);
+#else
     WGPUShaderSourceWGSL wgsl = WGPU_SHADER_SOURCE_WGSL_INIT;
     wgsl.code = StringView(kShaderSource);
     WGPUShaderModuleDescriptor shaderDesc = WGPU_SHADER_MODULE_DESCRIPTOR_INIT;
     shaderDesc.nextInChain = &wgsl.chain;
     WGPUShaderModule shader = wgpuDeviceCreateShaderModule(app->device, &shaderDesc);
+#endif
 
     WGPUColorTargetState colorTarget = WGPU_COLOR_TARGET_STATE_INIT;
     colorTarget.format = app->format;
 
     WGPUFragmentState fragment = WGPU_FRAGMENT_STATE_INIT;
+#ifndef __EMSCRIPTEN__
+    fragment.module = fragmentShader;
+#else
     fragment.module = shader;
+#endif
     fragment.entryPoint = StringView("fs_main");
     fragment.targetCount = 1;
     fragment.targets = &colorTarget;
 
     WGPURenderPipelineDescriptor pipelineDesc = WGPU_RENDER_PIPELINE_DESCRIPTOR_INIT;
+#ifndef __EMSCRIPTEN__
+    pipelineDesc.vertex.module = vertexShader;
+#else
     pipelineDesc.vertex.module = shader;
+#endif
     pipelineDesc.vertex.entryPoint = StringView("vs_main");
     pipelineDesc.fragment = &fragment;
     app->pipeline = wgpuDeviceCreateRenderPipeline(app->device, &pipelineDesc);
+#ifndef __EMSCRIPTEN__
+    wgpuShaderModuleRelease(vertexShader);
+    wgpuShaderModuleRelease(fragmentShader);
+#else
     wgpuShaderModuleRelease(shader);
+#endif
 
     WGPUBufferDescriptor bufferDesc = WGPU_BUFFER_DESCRIPTOR_INIT;
     bufferDesc.usage = WGPUBufferUsage_Uniform | WGPUBufferUsage_CopyDst;
@@ -172,7 +206,17 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char *argv[])
         return SDL_APP_FAILURE;
     }
 
+#ifndef __EMSCRIPTEN__
+    WGPUInstanceFeatureName instanceFeatures[] = {
+        WGPUInstanceFeatureName_ShaderSourceSPIRV,
+    };
+    WGPUInstanceDescriptor instanceDescriptor = WGPU_INSTANCE_DESCRIPTOR_INIT;
+    instanceDescriptor.requiredFeatureCount = 1;
+    instanceDescriptor.requiredFeatures = instanceFeatures;
+    app->instance = wgpuCreateInstance(&instanceDescriptor);
+#else
     app->instance = wgpuCreateInstance(nullptr);
+#endif
     if (!app->instance) {
         SDL_Log("Couldn't create WebGPU instance");
         return SDL_APP_FAILURE;
