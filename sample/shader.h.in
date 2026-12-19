@@ -1,0 +1,3 @@
+#pragma once
+
+static const char *kShaderSource = R"wgsl(@SHADER_SOURCE@)wgsl";
