@@ -6,8 +6,7 @@
 
 #include "shader_spirv.h"
 #ifdef __EMSCRIPTEN__
-#include <tint/tint.h>
-#include <vector>
+#include "shader_translation.h"
 #endif
 
 /* Minimal rotating triangle drawn with the WebGPU C API.
@@ -68,13 +67,14 @@ static WGPUShaderModule CreateShaderModule(WGPUDevice device, const uint32_t *co
     WGPUShaderModuleDescriptor desc = WGPU_SHADER_MODULE_DESCRIPTOR_INIT;
     desc.nextInChain = &spirv.chain;
 #else
-    auto result = tint::SpirvToWgsl(std::vector<uint32_t>(code, code + wordCount));
-    if (result != tint::Success) {
-        SDL_Log("Couldn't translate SPIR-V to WGSL: %s", result.Failure().reason.c_str());
+    std::string source;
+    std::string error;
+    if (!SpirvToWgsl(code, wordCount, source, error)) {
+        SDL_Log("Couldn't translate SPIR-V to WGSL: %s", error.c_str());
         return nullptr;
     }
     WGPUShaderSourceWGSL wgsl = WGPU_SHADER_SOURCE_WGSL_INIT;
-    wgsl.code = StringView(result->c_str());
+    wgsl.code = StringView(source.c_str());
     WGPUShaderModuleDescriptor desc = WGPU_SHADER_MODULE_DESCRIPTOR_INIT;
     desc.nextInChain = &wgsl.chain;
 #endif
@@ -84,12 +84,12 @@ static WGPUShaderModule CreateShaderModule(WGPUDevice device, const uint32_t *co
 static bool CreatePipeline(AppState *app)
 {
 #ifdef __EMSCRIPTEN__
-    tint::Initialize();
+    InitializeShaderTranslation();
 #endif
     WGPUShaderModule vertexShader = CreateShaderModule(app->device, kVertexSpirv, sizeof(kVertexSpirv) / sizeof(kVertexSpirv[0]));
     WGPUShaderModule fragmentShader = CreateShaderModule(app->device, kFragmentSpirv, sizeof(kFragmentSpirv) / sizeof(kFragmentSpirv[0]));
 #ifdef __EMSCRIPTEN__
-    tint::Shutdown();
+    ShutdownShaderTranslation();
 #endif
     if (!vertexShader || !fragmentShader) {
         if (vertexShader) wgpuShaderModuleRelease(vertexShader);

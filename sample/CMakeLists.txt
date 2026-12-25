@@ -85,7 +85,11 @@ add_executable(hello WIN32 hello.cpp)
 target_include_directories(hello PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
 target_sources(hello PRIVATE "${SHADER_HEADER}")
 if(EMSCRIPTEN)
-	target_link_libraries(hello PRIVATE tint_api)
+	# Keep Dawn's headers out of hello so the Emscripten WebGPU port takes precedence.
+	add_library(shader_translation STATIC shader_translation.cpp)
+	target_compile_features(shader_translation PRIVATE cxx_std_20)
+	target_link_libraries(shader_translation PRIVATE tint_api dawn_utils_config)
+	target_link_libraries(hello PRIVATE shader_translation)
 	target_link_options(hello PRIVATE "-sALLOW_MEMORY_GROWTH=1")
 endif()
 
